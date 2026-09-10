@@ -1,0 +1,10 @@
+**/node_modules
+**/__pycache__
+**/*.pyc
+.git
+.venv
+data
+import-samples
+backend/app/static
+frontend/dist
+*.zip

@@ -1,0 +1,14 @@
+services:
+  faktulibre:
+    build: .
+    container_name: faktulibre
+    ports:
+      - "8080:8000"
+    volumes:
+      # Your database, generated PDFs and logo. Back this folder up.
+      - ./data:/app/data
+      # Drop historical PDFs here to import them.
+      - ./import-samples:/app/import-samples
+    environment:
+      TZ: Europe/Prague
+    restart: unless-stopped

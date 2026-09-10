@@ -1,0 +1,40 @@
+# ============================================================
+#  YOUR DATA — never commit any of this.
+#  In this public repository the whole data directory is
+#  ignored. (A private backup repo would deliberately track
+#  data/faktulibre.db instead — see "Backups" in the README.)
+# ============================================================
+data/
+import-samples/
+*.db
+*.sqlite
+*.sqlite3
+faktulibre-backup-*.json
+
+# Invoice PDFs, wherever they land
+*.pdf
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+
+# --- build artefacts ---
+node_modules/
+frontend/dist/
+frontend/tsconfig.tsbuildinfo
+backend/app/static/
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# --- OS noise ---
+.DS_Store
+Thumbs.db
+
+# Your own list of strings that must never be published (see scripts/).
+.private-patterns

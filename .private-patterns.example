@@ -1,0 +1,18 @@
+# Copy to `.private-patterns` (git-ignored) and list anything that must never
+# appear in a public commit. One fixed string per line; '#' starts a comment.
+#
+# The real file stays on your machine. This example must stay generic.
+#
+# Your identity
+# Jane Doe
+# jane@example.com
+#
+# Your company / tax numbers
+# 12345678
+#
+# Your bank details
+# 123456-1234567890/0800
+# CZ0508001234561234567890
+#
+# Client names you invoice
+# Acme Corporation

@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<title>{{ title }} {{ invoice.number }}</title>
+<style>
+  @page {
+    size: A4;
+    margin: 16mm 15mm 20mm 15mm;
+    @bottom-left {
+      content: "{{ profile.name }}{% if profile.ico %} · {{ t.ico }} {{ profile.ico }}{% endif %}";
+      font-family: Lato, "DejaVu Sans", sans-serif;
+      font-size: 7pt; color: #9ca3af;
+    }
+    @bottom-right {
+      content: "{{ t.page }} " counter(page) " {{ t.of }} " counter(pages);
+      font-family: Lato, "DejaVu Sans", sans-serif;
+      font-size: 7pt; color: #9ca3af;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html { -weasy-hyphens: none; }
+  body {
+    font-family: Lato, "DejaVu Sans", "Helvetica Neue", sans-serif;
+    font-size: 9pt;
+    line-height: 1.45;
+    color: #111827;
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .muted   { color: #6b7280; }
+  .label {
+    font-size: 7pt; letter-spacing: .09em; text-transform: uppercase;
+    color: #9ca3af; font-weight: 700;
+  }
+  .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  /* ---------- masthead ---------- */
+  .masthead { display: flex; align-items: flex-start; justify-content: space-between; gap: 8mm; }
+  .brand { min-width: 0; }
+  .brand__logo { max-height: 18mm; max-width: 60mm; margin-bottom: 3mm; }
+  .brand__name { font-size: 15pt; font-weight: 900; letter-spacing: -.01em; line-height: 1.15;
+                 white-space: nowrap; }
+  .brand__line { font-size: 8.5pt; color: #6b7280; }
+
+  .docref { text-align: right; flex-shrink: 0; }
+  .docref__kind { font-size: 8pt; letter-spacing: .14em; text-transform: uppercase;
+                  color: {{ accent }}; font-weight: 900; }
+  .docref__number { font-size: 25pt; font-weight: 900; letter-spacing: -.02em; line-height: 1.05; }
+  .docref__vs { font-size: 8pt; color: #6b7280; margin-top: 1mm; }
+
+  .rule { height: 2.4pt; background: {{ accent }}; border-radius: 2pt; margin: 6mm 0 7mm; }
+
+  /* ---------- parties ---------- */
+  .parties { display: flex; gap: 6mm; margin-bottom: 7mm; }
+  .party { flex: 1; padding: 4mm 4.5mm; background: #f8fafc; border-radius: 2.5mm; }
+  .party--client { background: #fff; border: .4pt solid #e5e7eb; }
+  .party__name { font-weight: 900; font-size: 11pt; margin: 1.5mm 0 1mm; letter-spacing: -.01em; }
+  .party__addr { color: #374151; }
+  .party__ids { margin-top: 2.5mm; font-size: 8.5pt; color: #374151; }
+  .party__ids span { display: inline-block; margin-right: 4mm; }
+  .party__ids b { font-weight: 700; }
+
+  /* ---------- meta strip ---------- */
+  .meta { display: flex; flex-wrap: wrap; gap: 0; margin-bottom: 7mm;
+          border: .4pt solid #e5e7eb; border-radius: 2.5mm; overflow: hidden; }
+  .meta__cell { flex: 1 1 25%; padding: 3mm 4mm; border-right: .4pt solid #e5e7eb; }
+  .meta__cell:last-child { border-right: 0; }
+  .meta__value { font-weight: 700; margin-top: .8mm; }
+  .meta__value--accent { color: {{ accent }}; }
+
+  /* ---------- items ---------- */
+  table.items { width: 100%; border-collapse: collapse; margin-bottom: 5mm; }
+  table.items thead th {
+    font-size: 7pt; letter-spacing: .09em; text-transform: uppercase; color: #6b7280;
+    font-weight: 700; text-align: right; padding: 0 0 2mm; border-bottom: 1pt solid #111827;
+  }
+  table.items thead th.at-left { text-align: left; }
+  table.items tbody td { padding: 2.8mm 0; border-bottom: .4pt solid #e5e7eb; text-align: right;
+                         vertical-align: top; }
+  table.items tbody td.at-left { text-align: left; padding-right: 6mm; }
+  .item__name { font-weight: 700; }
+  .item__note { color: #6b7280; font-size: 8pt; }
+
+  /* ---------- totals ---------- */
+  .totals { display: flex; justify-content: flex-end; margin-bottom: 6mm; }
+  .totals__box { width: 92mm; }
+  .totals__row { display: flex; justify-content: space-between; padding: 1.6mm 4mm; }
+  .totals__row--sub { color: #374151; }
+  .totals__grand {
+    display: flex; justify-content: space-between; align-items: baseline;
+    padding: 3.4mm 4mm; margin-top: 1.5mm;
+    background: {{ accent }}; color: #fff; border-radius: 2.5mm;
+  }
+  .totals__grand .k { font-size: 8pt; letter-spacing: .09em; text-transform: uppercase; font-weight: 700; }
+  .totals__grand .v { font-size: 15pt; font-weight: 900; letter-spacing: -.01em; }
+  .totals__fx { text-align: right; padding: 1.5mm 4mm 0; font-size: 8pt; color: #6b7280; }
+
+  /* ---------- payment ---------- */
+  .payment { display: flex; gap: 6mm; align-items: flex-start;
+             padding-top: 5mm; border-top: .4pt solid #e5e7eb; }
+  .payment__details { flex: 1; }
+  .payment__grid { display: flex; flex-wrap: wrap; gap: 4mm 8mm; margin-top: 2mm; }
+  .payment__item { min-width: 42mm; }
+  .payment__value { font-weight: 700; }
+  .qr { text-align: center; flex-shrink: 0; }
+  .qr svg { width: 26mm; height: 26mm; display: block; }
+  .qr__cap { font-size: 7pt; color: #9ca3af; margin-top: 1.5mm; letter-spacing: .04em; }
+
+  /* ---------- notices ---------- */
+  .notices { margin-top: 6mm; }
+  .notice {
+    padding: 3mm 4mm; border-left: 2.2pt solid {{ accent }};
+    background: #f8fafc; border-radius: 0 2mm 2mm 0; margin-bottom: 2.5mm;
+    font-size: 8.5pt; color: #374151;
+  }
+  .notice--plain { border-left-color: #d1d5db; }
+  .footnote { margin-top: 6mm; font-size: 8pt; color: #9ca3af; }
+
+  .status-stamp {
+    position: absolute; top: 46mm; right: 0;
+    font-size: 20pt; font-weight: 900; letter-spacing: .1em;
+    color: #d03b3b; border: 2.5pt solid #d03b3b; border-radius: 2mm;
+    padding: 2mm 5mm; opacity: .5; transform: rotate(-8deg);
+  }
+</style>
+</head>
+<body>
+
+{% if invoice.status == 'cancelled' %}<div class="status-stamp">STORNO</div>{% endif %}
+
+<div class="masthead">
+  <div class="brand">
+    {% if logo %}<img class="brand__logo" src="{{ logo }}" alt="">{% endif %}
+    <div class="brand__name">{{ profile.name }}</div>
+    <div class="brand__line">
+      {% if profile.email %}{{ profile.email }}{% endif %}
+      {% if profile.phone %}{% if profile.email %}<br>{% endif %}{{ profile.phone }}{% endif %}
+      {% if profile.web %}<br>{{ profile.web }}{% endif %}
+    </div>
+  </div>
+  <div class="docref">
+    <div class="docref__kind">{{ title }}</div>
+    <div class="docref__number">{{ invoice.number }}</div>
+    {% if invoice.variable_symbol %}
+      <div class="docref__vs">{{ t.variable_symbol }} {{ invoice.variable_symbol }}</div>
+    {% endif %}
+    {% if invoice.order_number %}
+      <div class="docref__vs">{{ t.order_number }} {{ invoice.order_number }}</div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="rule"></div>
+
+<div class="parties">
+  <div class="party">
+    <div class="label">{{ t.supplier }}</div>
+    <div class="party__name">{{ profile.name }}</div>
+    <div class="party__addr">
+      {{ profile.street }}<br>
+      {{ profile.zip }} {{ profile.city }}
+      {% if is_cross_border %}<br>{{ supplier_country_name }}{% endif %}
+    </div>
+    <div class="party__ids">
+      {% if profile.ico %}<span><b>{{ t.ico }}</b> {{ profile.ico }}</span>{% endif %}
+      {% if profile.dic and profile.vat_mode != 'none' %}<span><b>{{ t.dic }}</b> {{ profile.dic }}</span>{% endif %}
+    </div>
+  </div>
+
+  <div class="party party--client">
+    <div class="label">{{ t.customer }}</div>
+    <div class="party__name">{{ invoice.client_name }}</div>
+    <div class="party__addr">
+      {{ invoice.client_street }}{% if invoice.client_street2 %}<br>{{ invoice.client_street2 }}{% endif %}<br>
+      {{ invoice.client_zip }} {{ invoice.client_city }}
+      {% if is_cross_border and invoice.client_country_code %}<br>{{ country_name }}{% endif %}
+    </div>
+    <div class="party__ids">
+      {% if invoice.client_ico %}<span><b>{{ t.ico }}</b> {{ invoice.client_ico }}</span>{% endif %}
+      {% if invoice.client_vat_id or invoice.client_dic %}
+        <span><b>{{ t.vat_id }}</b> {{ invoice.client_vat_id or invoice.client_dic }}</span>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="meta">
+  <div class="meta__cell">
+    <div class="label">{{ t.issue_date }}</div>
+    <div class="meta__value">{{ invoice.issue_date | date(lang) }}</div>
+  </div>
+  <div class="meta__cell">
+    <div class="label">{{ t.due_date }}</div>
+    <div class="meta__value meta__value--accent">{{ invoice.due_date | date(lang) }}</div>
+  </div>
+  {% if is_vat_document and invoice.taxable_date %}
+  <div class="meta__cell">
+    <div class="label">{{ t.taxable_date }}</div>
+    <div class="meta__value">{{ invoice.taxable_date | date(lang) }}</div>
+  </div>
+  {% endif %}
+  <div class="meta__cell">
+    <div class="label">{{ t.payment_method }}</div>
+    <div class="meta__value">{{ payment_label }}</div>
+  </div>
+</div>
+
+<table class="items">
+  <thead>
+    <tr>
+      <th class="at-left">{{ t.description }}</th>
+      {% if show_quantity %}
+        <th>{{ t.quantity }}</th>
+        <th>{{ t.unit_price }}</th>
+      {% endif %}
+      {% if is_vat_document %}<th>{{ t.vat_rate }}</th>{% endif %}
+      <th>{{ t.line_total }}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for item in items %}
+    <tr>
+      <td class="at-left">
+        <div class="item__name">{{ item.name }}</div>
+      </td>
+      {% if show_quantity %}
+        <td class="num">{{ item.quantity | quantity(lang) }}{% if item.unit %} {{ item.unit }}{% endif %}</td>
+        <td class="num">{{ item.unit_price | money(currency, lang) }}</td>
+      {% endif %}
+      {% if is_vat_document %}<td class="num">{{ item.vat_rate | number(lang, 0) }} %</td>{% endif %}
+      <td class="num">{{ item.total | money(currency, lang) }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<div class="totals">
+  <div class="totals__box">
+    {% if is_vat_document %}
+      <div class="totals__row totals__row--sub">
+        <span>{{ t.subtotal }}</span><span class="num">{{ invoice.subtotal | money(currency, lang) }}</span>
+      </div>
+      {% for row in vat_rows %}
+      <div class="totals__row totals__row--sub">
+        <span>{{ t.vat }} {{ row.rate | number(lang, 0) }} %</span>
+        <span class="num">{{ row.vat | money(currency, lang) }}</span>
+      </div>
+      {% endfor %}
+    {% endif %}
+    <div class="totals__grand">
+      <span class="k">{{ t.total_due }}</span>
+      <span class="v num">{{ invoice.total | money(currency, lang) }}</span>
+    </div>
+    {% if exchange_note %}<div class="totals__fx">{{ exchange_note }}</div>{% endif %}
+  </div>
+</div>
+
+<div class="payment">
+  <div class="payment__details">
+    <div class="label">{{ t.payment_details }}</div>
+    <div class="payment__grid">
+      {% if invoice.bank_account_number %}
+      <div class="payment__item">
+        <div class="muted" style="font-size:8pt">{{ t.bank_account }}</div>
+        <div class="payment__value num">{{ invoice.bank_account_number }}</div>
+      </div>
+      {% endif %}
+      {% if invoice.bank_iban %}
+      <div class="payment__item">
+        <div class="muted" style="font-size:8pt">{{ t.iban }}</div>
+        <div class="payment__value num">{{ invoice.bank_iban }}</div>
+      </div>
+      {% endif %}
+      {% if invoice.bank_bic %}
+      <div class="payment__item">
+        <div class="muted" style="font-size:8pt">{{ t.bic }}</div>
+        <div class="payment__value num">{{ invoice.bank_bic }}</div>
+      </div>
+      {% endif %}
+      {% if invoice.variable_symbol %}
+      <div class="payment__item">
+        <div class="muted" style="font-size:8pt">{{ t.variable_symbol }}</div>
+        <div class="payment__value num">{{ invoice.variable_symbol }}</div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  {% if qr %}
+  <div class="qr">
+    {{ qr.svg | safe }}
+    <div class="qr__cap">{{ t.qr_payment }}</div>
+  </div>
+  {% endif %}
+</div>
+
+<div class="notices">
+  {% if show_reverse_charge %}<div class="notice">{{ t.reverse_charge }}</div>{% endif %}
+  {% if invoice.note %}<div class="notice notice--plain">{{ invoice.note }}</div>{% endif %}
+</div>
+
+<div class="footnote">
+  {% if show_non_vat %}{{ t.non_vat }} {% endif %}
+  {% if lang == 'cs' or lang == 'sk' %}{{ profile.register_note_cs }}{% else %}{{ profile.register_note_en }}{% endif %}
+  {% set extra = profile.footer_note_cs if lang in ('cs','sk') else profile.footer_note_en %}
+  {% if extra %}<br>{{ extra }}{% endif %}
+</div>
+
+</body>
+</html>
