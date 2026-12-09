@@ -28,7 +28,7 @@ export default function InvoiceEditor() {
   const [form, setForm] = useState({
     number: "", variable_symbol: "", order_number: "", contact_id: "",
     issue_date: today(), due_date: "", currency: "CZK", language: "cs",
-    bank_account_id: "", payment_method: "bank", reverse_charge: false,
+    bank_account_id: "", payment_method: "bank", reverse_charge: false, show_czk_total: true,
     status: "issued", note: "", exchange_rate: "",
   });
   const [rows, setRows] = useState<Row[]>([]);
@@ -54,6 +54,7 @@ export default function InvoiceEditor() {
         currency: invoice.currency, language: invoice.language,
         bank_account_id: String(invoice.bank_account_id ?? ""),
         payment_method: invoice.payment_method, reverse_charge: invoice.reverse_charge,
+        show_czk_total: invoice.show_czk_total ?? true,
         status: invoice.status, note: invoice.note, exchange_rate: invoice.exchange_rate,
       });
       setRows(invoice.items.map((item) => ({
@@ -284,6 +285,16 @@ export default function InvoiceEditor() {
             )}
           </div>
 
+          {foreign && (
+            <label className="checkbox mt-16">
+              <input type="checkbox" checked={form.show_czk_total}
+                     onChange={(e) => setForm({ ...form, show_czk_total: e.target.checked })} />
+              <span>
+                <b>Show CZK equivalent</b> on the invoice
+                <span className="muted"> (the ČNB-rate total line under the amount due)</span>
+              </span>
+            </label>
+          )}
           {canReverseCharge && (
             <label className="checkbox mt-16">
               <input type="checkbox" checked={form.reverse_charge}

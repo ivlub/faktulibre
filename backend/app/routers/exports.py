@@ -13,19 +13,13 @@ from sqlmodel import Session, select
 from ..db import get_session
 from ..models import BankAccount, CompanyProfile, Contact, Invoice, InvoiceItem
 from ..services import pdf as pdf_service
+from ..services.invoice_query import InvoiceFilters, find_invoices
 
 router = APIRouter(prefix="/api/exports", tags=["exports"])
 
 
-def _filter(session: Session, year: Optional[int], status: Optional[str]):
-    statement = select(Invoice)
-    if year:
-        statement = statement.where(
-            Invoice.issue_date >= date(year, 1, 1), Invoice.issue_date <= date(year, 12, 31)
-        )
-    if status and status != "all":
-        statement = statement.where(Invoice.status == status)
-    return session.exec(statement.order_by(Invoice.issue_date, Invoice.number)).all()
+def _filter(session: Session, filters: InvoiceFilters):
+    return find_invoices(session, filters, "issue_date", "asc")
 
 
 def _stamp(prefix: str, year: Optional[int], suffix: str) -> str:
@@ -46,9 +40,9 @@ COLUMNS = [
 
 
 @router.get("/invoices.csv")
-def invoices_csv(year: Optional[int] = None, status: Optional[str] = None,
-                 session: Session = Depends(get_session)):
-    invoices = _filter(session, year, status)
+def invoices_csv(filters: InvoiceFilters = Depends(), session: Session = Depends(get_session)):
+    invoices = _filter(session, filters)
+    year = filters.year
     buffer = io.StringIO()
     writer = csv.writer(buffer, delimiter=";", quoting=csv.QUOTE_MINIMAL)
     writer.writerow([label for _, label in COLUMNS])
@@ -65,13 +59,13 @@ def invoices_csv(year: Optional[int] = None, status: Optional[str] = None,
 
 
 @router.get("/invoices.xlsx")
-def invoices_xlsx(year: Optional[int] = None, status: Optional[str] = None,
-                  session: Session = Depends(get_session)):
+def invoices_xlsx(filters: InvoiceFilters = Depends(), session: Session = Depends(get_session)):
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.utils import get_column_letter
 
-    invoices = _filter(session, year, status)
+    invoices = _filter(session, filters)
+    year = filters.year
     workbook = Workbook()
 
     header_font = Font(bold=True, color="FFFFFF")
@@ -139,9 +133,9 @@ def invoices_xlsx(year: Optional[int] = None, status: Optional[str] = None,
 
 
 @router.get("/pdfs.zip")
-def pdfs_zip(year: Optional[int] = None, status: Optional[str] = None,
-             session: Session = Depends(get_session)):
-    invoices = _filter(session, year, status)
+def pdfs_zip(filters: InvoiceFilters = Depends(), session: Session = Depends(get_session)):
+    invoices = _filter(session, filters)
+    year = filters.year
     profile = session.get(CompanyProfile, 1)
 
     stream = io.BytesIO()
@@ -158,7 +152,7 @@ def pdfs_zip(year: Optional[int] = None, status: Optional[str] = None,
                 failures.append(f"{invoice.number}: {exc}")
                 continue
             folder = str(invoice.issue_date.year)
-            archive.writestr(f"{folder}/{pdf_service.safe_filename(invoice.number)}", content)
+            archive.writestr(f"{folder}/{pdf_service.safe_filename(invoice, profile)}", content)
         if failures:
             archive.writestr("_errors.txt", "\n".join(failures))
 

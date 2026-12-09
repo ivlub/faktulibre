@@ -4,13 +4,14 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.responses import HTMLResponse
-from sqlmodel import Session, or_, select
+from sqlmodel import Session, select
 
 from ..config import EU_COUNTRIES
 from ..db import get_session
 from ..models import BankAccount, CompanyProfile, Contact, Invoice, InvoiceItem
 from ..schemas import InvoiceIn, StatusIn
 from ..services import fx, pdf as pdf_service
+from ..services.invoice_query import InvoiceFilters, find_invoices, ordered
 from ..services.numbering import next_invoice_number
 from ..services.qr import czech_iban
 from ..services.totals import compute_totals, line_total, q
@@ -41,55 +42,104 @@ def get_next_number(issue_date: Optional[date] = None, session: Session = Depend
     return next_invoice_number(session, issue_date or date.today())
 
 
+def _row(i: Invoice, today: date) -> dict:
+    overdue = i.status == "issued" and i.due_date is not None and i.due_date < today
+    return {
+        "id": i.id, "number": i.number, "client_name": i.client_name,
+        "contact_id": i.contact_id, "issue_date": i.issue_date, "due_date": i.due_date,
+        "currency": i.currency, "total": i.total, "total_czk": i.total_czk,
+        "status": i.status, "paid_on": i.paid_on, "source": i.source,
+        "reverse_charge": i.reverse_charge,
+        "client_country_code": i.client_country_code,
+        "variable_symbol": i.variable_symbol,
+        "is_overdue": overdue,
+        # positive = days past due; negative = days left until due
+        "days_overdue": (today - i.due_date).days if i.status == "issued" and i.due_date else None,
+        "days_to_payment": (i.paid_on - i.issue_date).days if i.status == "paid" and i.paid_on else None,
+    }
+
+
 @router.get("")
 def list_invoices(
-    year: Optional[int] = None,
-    status: Optional[str] = None,
-    contact_id: Optional[int] = None,
-    currency: Optional[str] = None,
-    q_text: Optional[str] = Query(None, alias="q"),
-    limit: int = Query(500, le=2000),
+    filters: InvoiceFilters = Depends(),
+    sort: Optional[str] = None,
+    direction: Optional[str] = Query(None, alias="dir"),
+    limit: int = Query(500, le=5000),
     offset: int = 0,
     session: Session = Depends(get_session),
 ):
-    statement = select(Invoice)
-    if year:
-        statement = statement.where(
-            Invoice.issue_date >= date(year, 1, 1), Invoice.issue_date <= date(year, 12, 31)
-        )
-    if status and status != "all":
-        if status == "overdue":
-            statement = statement.where(Invoice.status == "issued", Invoice.due_date < date.today())
-        else:
-            statement = statement.where(Invoice.status == status)
-    if contact_id:
-        statement = statement.where(Invoice.contact_id == contact_id)
-    if currency:
-        statement = statement.where(Invoice.currency == currency.upper())
-    if q_text:
-        pattern = f"%{q_text.strip()}%"
-        statement = statement.where(
-            or_(Invoice.number.ilike(pattern), Invoice.client_name.ilike(pattern),
-                Invoice.variable_symbol.ilike(pattern), Invoice.note.ilike(pattern))
-        )
-
-    invoices = session.exec(
-        statement.order_by(Invoice.issue_date.desc(), Invoice.id.desc()).offset(offset).limit(limit)
-    ).all()
-
+    statement = ordered(filters.apply(select(Invoice)), sort, direction)
+    invoices = session.exec(statement.offset(offset).limit(limit)).all()
     today = date.today()
-    return [
-        {
-            "id": i.id, "number": i.number, "client_name": i.client_name,
-            "contact_id": i.contact_id, "issue_date": i.issue_date, "due_date": i.due_date,
-            "currency": i.currency, "total": i.total, "total_czk": i.total_czk,
-            "status": i.status, "paid_on": i.paid_on, "source": i.source,
-            "reverse_charge": i.reverse_charge,
-            "client_country_code": i.client_country_code,
-            "is_overdue": i.status == "issued" and i.due_date is not None and i.due_date < today,
-        }
-        for i in invoices
-    ]
+    return [_row(i, today) for i in invoices]
+
+
+@router.get("/summary")
+def summarise_invoices(filters: InvoiceFilters = Depends(), session: Session = Depends(get_session)):
+    """Totals for exactly the rows the list would show (ignoring paging)."""
+    invoices = find_invoices(session, filters)
+    today = date.today()
+    zero = Decimal(0)
+    counted = [i for i in invoices if i.status != "cancelled"]
+
+    def total(rows):
+        return sum((i.total_czk or zero for i in rows), zero)
+
+    paid = [i for i in counted if i.status == "paid"]
+    open_ = [i for i in counted if i.status == "issued"]
+    overdue = [i for i in open_ if i.due_date and i.due_date < today]
+    # A payment dated before the invoice is a data-entry quirk; keep it out of the average.
+    settled = [i for i in paid if i.paid_on and i.issue_date and i.paid_on >= i.issue_date]
+
+    by_currency: dict = {}
+    for invoice in counted:
+        bucket = by_currency.setdefault(invoice.currency, {"currency": invoice.currency, "amount": zero,
+                                                           "amount_czk": zero, "count": 0})
+        bucket["amount"] += invoice.total or zero
+        bucket["amount_czk"] += invoice.total_czk or zero
+        bucket["count"] += 1
+
+    dates = [i.issue_date for i in counted if i.issue_date]
+    return {
+        "count": len(invoices),
+        "counted": len(counted),
+        "cancelled_count": len(invoices) - len(counted),
+        "total_czk": total(counted),
+        "paid_czk": total(paid),
+        "paid_count": len(paid),
+        "open_czk": total(open_),
+        "open_count": len(open_),
+        "overdue_czk": total(overdue),
+        "overdue_count": len(overdue),
+        "draft_count": sum(1 for i in counted if i.status == "draft"),
+        "average_czk": total(counted) / len(counted) if counted else zero,
+        "largest_czk": max((i.total_czk or zero for i in counted), default=zero),
+        "average_days_to_payment": (
+            round(sum((i.paid_on - i.issue_date).days for i in settled) / len(settled), 1) if settled else None
+        ),
+        "client_count": len({i.contact_id or i.client_name for i in counted}),
+        "first_issue_date": min(dates) if dates else None,
+        "last_issue_date": max(dates) if dates else None,
+        "currencies": sorted(by_currency.values(), key=lambda r: r["amount_czk"], reverse=True),
+    }
+
+
+@router.get("/facets")
+def facets(session: Session = Depends(get_session)):
+    """Values that actually occur, so filter pickers only offer real options."""
+    rows = session.exec(select(Invoice.currency, Invoice.client_country_code, Invoice.contact_id,
+                               Invoice.client_name, Invoice.issue_date)).all()
+    clients: dict = {}
+    for _, _, contact_id, name, _ in rows:
+        key = contact_id or name
+        if contact_id and key not in clients:
+            clients[key] = {"contact_id": contact_id, "name": name}
+    return {
+        "currencies": sorted({r[0] for r in rows if r[0]}),
+        "countries": sorted({r[1] for r in rows if r[1]}),
+        "clients": sorted(clients.values(), key=lambda c: c["name"].lower()),
+        "years": sorted({r[4].year for r in rows if r[4]}, reverse=True),
+    }
 
 
 @router.get("/years")
@@ -212,7 +262,7 @@ def invoice_pdf(invoice_id: int, lang: Optional[str] = None, download: bool = Fa
     invoice, items, profile = _load_for_render(invoice_id, session)
     content = pdf_service.render_pdf(invoice, items, profile, lang)
     disposition = "attachment" if download else "inline"
-    filename = pdf_service.safe_filename(invoice.number)
+    filename = pdf_service.safe_filename(invoice, profile)
     return Response(
         content=content,
         media_type="application/pdf",
@@ -301,6 +351,7 @@ def _apply(invoice: Invoice, payload: InvoiceIn, profile: CompanyProfile,
 
     # ---- reverse charge ----
     country = invoice.client_country_code
+    invoice.show_czk_total = payload.show_czk_total
     invoice.reverse_charge = bool(payload.reverse_charge) and country in EU_COUNTRIES and country != "CZ"
 
     # ---- bank snapshot ----
@@ -323,6 +374,8 @@ def _apply(invoice: Invoice, payload: InvoiceIn, profile: CompanyProfile,
     if account:
         invoice.bank_account_id = account.id
         invoice.bank_account_number = account.account_number
+        invoice.bank_sort_code = account.sort_code
+        invoice.bank_account_holder = account.account_holder
         invoice.bank_iban = account.iban or czech_iban(account.account_number)
         invoice.bank_bic = account.bic
         invoice.bank_name = account.bank_name

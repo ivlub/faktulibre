@@ -60,10 +60,29 @@ them again.
 - One-click fill from the Czech **ARES** registry by IČO
 - Deleting a client that has invoices archives it instead, so history survives
 
+**Finding invoices**
+- Filter by period (this month, last quarter, last 12 months, any year or a
+  custom range), status, client, currency, client location, country, amount,
+  origin and reverse charge — every filter lives in the URL, so views can be
+  bookmarked
+- Search also matches line items, IČO / VAT numbers and order numbers
+- Sortable columns, a live summary of the filtered rows (invoiced, paid, open,
+  overdue, per-currency totals), and Excel/CSV exports of exactly those rows
+
+**Insights**
+- Dashboard callouts: overdue and soon-due invoices, pace vs. last year, new,
+  quiet and lapsed clients, late payers, concentration and currency exposure
+- Czech VAT registration threshold tracker for non-payers, with a year-end
+  projection
+
 **Reports**
-- Revenue by year with year-on-year change; month-by-month across any years
+- Monthly income: averages, run rate, invoiced vs. received, seasonality
+- Revenue by year with year-on-year change; month-by-month and by quarter
+  across any years
 - Two-year comparison down to per-client movement
-- Top clients with revenue share, currency split, domestic / EU / non-EU split
+- Per-client stage (new / active / quiet / inactive), billing rhythm, payment
+  speed and lateness, and a revenue trend
+- Currency split and domestic / EU / non-EU split, per year or all time
 - Receivables ageing and average days-to-payment
 
 **Import from Fakturoid**

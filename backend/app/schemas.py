@@ -31,6 +31,7 @@ class InvoiceIn(BaseModel):
     bank_account_id: Optional[int] = None
     payment_method: str = "bank"
     reverse_charge: bool = False
+    show_czk_total: bool = True
 
     status: str = "issued"
     paid_on: Optional[date] = None
@@ -77,6 +78,8 @@ class BankAccountIn(BaseModel):
     currency: str = "CZK"
     account_number: str = ""
     bank_code: str = ""
+    sort_code: str = ""
+    account_holder: str = ""
     bank_name: str = ""
     iban: str = ""
     bic: str = ""

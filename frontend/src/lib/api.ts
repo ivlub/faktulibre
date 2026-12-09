@@ -57,8 +57,38 @@ export interface InvoiceListRow {
   id: number; number: string; client_name: string; contact_id: number | null;
   issue_date: string; due_date: string; currency: string;
   total: string; total_czk: string; status: string; paid_on: string | null;
-  source: string; reverse_charge: boolean; client_country_code: string; is_overdue: boolean;
+  source: string; reverse_charge: boolean; show_czk_total: boolean; client_country_code: string; is_overdue: boolean;
+  /** Issued invoices only: positive = days past due, negative = days left. */
+  days_overdue?: number | null;
+  days_to_payment?: number | null;
 }
+
+export interface InvoiceSummary {
+  count: number; counted: number; cancelled_count: number;
+  total_czk: string; paid_czk: string; paid_count: number;
+  open_czk: string; open_count: number; overdue_czk: string; overdue_count: number;
+  draft_count: number; average_czk: string; largest_czk: string;
+  average_days_to_payment: number | null; client_count: number;
+  first_issue_date: string | null; last_issue_date: string | null;
+  currencies: { currency: string; amount: string; amount_czk: string; count: number }[];
+}
+
+export interface InvoiceFacets {
+  currencies: string[]; countries: string[]; years: number[];
+  clients: { contact_id: number; name: string }[];
+}
+
+export interface Insight {
+  kind: "good" | "warn" | "bad" | "info"; title: string; detail: string; link: string | null;
+}
+
+export interface VatThreshold {
+  year: number; threshold_czk: string; immediate_threshold_czk: string;
+  turnover_czk: string; domestic_czk: string; projected_czk: string;
+  used_pct: number; projected_pct: number;
+}
+
+export interface InsightsData { generated_on: string; cards: Insight[]; vat_threshold: VatThreshold | null }
 
 export interface InvoiceItem {
   id?: number; name: string; quantity: string; unit: string;
@@ -68,7 +98,7 @@ export interface InvoiceItem {
 export interface Invoice extends InvoiceListRow {
   variable_symbol: string; order_number: string; taxable_date: string | null;
   exchange_rate: string; language: string; bank_account_id: number | null;
-  bank_account_number: string; bank_iban: string; bank_bic: string; bank_name: string;
+  bank_account_number: string; bank_sort_code: string; bank_account_holder: string; bank_iban: string; bank_bic: string; bank_name: string;
   payment_method: string; vat_mode: string;
   subtotal: string; vat_total: string;
   client_street: string; client_street2: string; client_city: string; client_zip: string;
@@ -87,7 +117,7 @@ export interface Contact {
 }
 
 export interface BankAccount {
-  id: number; label: string; currency: string; account_number: string; bank_code: string;
+  id: number; label: string; currency: string; account_number: string; bank_code: string; sort_code: string; account_holder: string;
   bank_name: string; iban: string; bic: string; is_default: boolean; archived: boolean;
   sort_order: number;
 }

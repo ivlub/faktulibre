@@ -226,7 +226,7 @@ function LogoUpload({ profile, onDone }: { profile: Profile; onDone: () => void 
 
 /* ------------------------------------------------------------------ */
 const blankAccount: Partial<BankAccount> = {
-  label: "", currency: "CZK", account_number: "", bank_code: "", bank_name: "",
+  label: "", currency: "CZK", account_number: "", bank_code: "", sort_code: "", account_holder: "", bank_name: "",
   iban: "", bic: "", is_default: false, sort_order: 0,
 };
 
@@ -276,7 +276,7 @@ function Banking({ accounts, onChange }: { accounts: BankAccount[]; onChange: ()
                       )}
                     </td>
                     <td>{account.currency}</td>
-                    <td className="mono">{account.account_number || "—"}</td>
+                    <td className="mono">{account.sort_code ? `${account.sort_code} · ` : ""}{account.account_number || "—"}</td>
                     <td className="mono" style={{ fontSize: 12 }}>{account.iban || "—"}</td>
                     <td className="mono" style={{ fontSize: 12 }}>{account.bic || "—"}</td>
                     <td>
@@ -321,10 +321,25 @@ function Banking({ accounts, onChange }: { accounts: BankAccount[]; onChange: ()
               <input className="input" value={editing.bank_name || ""}
                      onChange={(e) => setEditing({ ...editing, bank_name: e.target.value })} />
             </Field>
-            <Field label="Account number" hint="Czech format, e.g. 123456-1234567890/0800" className="span-2">
+            <Field label="Account number"
+                   hint={editing.currency === "GBP" ? "UK format, 8 digits, e.g. 12345678" : "Czech format, e.g. 123456-1234567890/0800"}
+                   className={editing.currency === "GBP" ? undefined : "span-2"}>
               <input className="input mono" value={editing.account_number || ""}
                      onChange={(e) => setEditing({ ...editing, account_number: e.target.value })} />
             </Field>
+            {editing.currency === "GBP" && (
+              <Field label="Sort code" hint="UK, e.g. 12-34-56">
+                <input className="input mono" value={editing.sort_code || ""} placeholder="00-00-00"
+                       onChange={(e) => setEditing({ ...editing, sort_code: e.target.value })} />
+              </Field>
+            )}
+            {editing.currency === "GBP" && (
+              <Field label="Account holder" className="span-2"
+                     hint="Exactly as your bank has it — UK payers' banks check it (Confirmation of Payee). Blank = your profile name.">
+                <input className="input" value={editing.account_holder || ""}
+                       onChange={(e) => setEditing({ ...editing, account_holder: e.target.value })} />
+              </Field>
+            )}
             <Field label="IBAN" hint="Required for the QR payment code">
               <input className="input mono" value={editing.iban || ""}
                      onChange={(e) => setEditing({ ...editing, iban: e.target.value.toUpperCase() })} />

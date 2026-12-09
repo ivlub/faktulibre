@@ -78,9 +78,11 @@
     font-weight: 700; text-align: right; padding: 0 0 2mm; border-bottom: 1pt solid #111827;
   }
   table.items thead th.at-left { text-align: left; }
+  table.items thead th:not(.at-left) { white-space: nowrap; padding-left: 7mm; }
   table.items tbody td { padding: 2.8mm 0; border-bottom: .4pt solid #e5e7eb; text-align: right;
                          vertical-align: top; }
-  table.items tbody td.at-left { text-align: left; padding-right: 6mm; }
+  table.items tbody td:not(.at-left) { padding-left: 7mm; }
+  table.items tbody td.at-left { text-align: left; padding-right: 2mm; width: 100%; }
   .item__name { font-weight: 700; }
   .item__note { color: #6b7280; font-size: 8pt; }
 
@@ -262,10 +264,28 @@
   <div class="payment__details">
     <div class="label">{{ t.payment_details }}</div>
     <div class="payment__grid">
+      {% if invoice.bank_sort_code %}
+      <div class="payment__item">
+        <div class="muted" style="font-size:8pt">{{ t.account_holder }}</div>
+        <div class="payment__value">{{ invoice.bank_account_holder or profile.name }}</div>
+      </div>
+      {% if invoice.bank_name %}
+      <div class="payment__item">
+        <div class="muted" style="font-size:8pt">{{ t.bank }}</div>
+        <div class="payment__value">{{ invoice.bank_name }}</div>
+      </div>
+      {% endif %}
+      {% endif %}
       {% if invoice.bank_account_number %}
       <div class="payment__item">
-        <div class="muted" style="font-size:8pt">{{ t.bank_account }}</div>
+        <div class="muted" style="font-size:8pt">{{ t.account_number if invoice.bank_sort_code else t.bank_account }}</div>
         <div class="payment__value num">{{ invoice.bank_account_number }}</div>
+      </div>
+      {% endif %}
+      {% if invoice.bank_sort_code %}
+      <div class="payment__item">
+        <div class="muted" style="font-size:8pt">{{ t.sort_code }}</div>
+        <div class="payment__value num">{{ invoice.bank_sort_code }}</div>
       </div>
       {% endif %}
       {% if invoice.bank_iban %}

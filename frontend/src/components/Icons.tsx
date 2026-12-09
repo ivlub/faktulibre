@@ -30,3 +30,6 @@ export const IconArrowUp = (p: P) => (<svg {...base} {...p}><path d="M12 19V5M5 
 export const IconArrowDown = (p: P) => (<svg {...base} {...p}><path d="M12 5v14M19 12l-7 7-7-7"/></svg>);
 export const IconBack = (p: P) => (<svg {...base} {...p}><path d="M19 12H5M12 19l-7-7 7-7"/></svg>);
 export const IconRefresh = (p: P) => (<svg {...base} {...p}><path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"/></svg>);
+export const IconFilter = (p: P) => (<svg {...base} {...p}><path d="M3 5h18M6 12h12M10 19h4"/></svg>);
+export const IconInfo = (p: P) => (<svg {...base} {...p}><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>);
+export const IconSpark = (p: P) => (<svg {...base} {...p}><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></svg>);

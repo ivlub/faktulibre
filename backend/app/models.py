@@ -61,8 +61,10 @@ class BankAccount(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     label: str = ""
     currency: str = "CZK"
-    account_number: str = ""     # Czech domestic form, e.g. 123456-1234567890/0800
+    account_number: str = ""     # domestic form: Czech 123456-1234567890/0800, UK 8 digits
     bank_code: str = ""
+    sort_code: str = ""          # UK only, e.g. 12-34-56
+    account_holder: str = ""     # name for UK Confirmation of Payee
     bank_name: str = ""
     iban: str = ""
     bic: str = ""
@@ -136,12 +138,15 @@ class Invoice(SQLModel, table=True):
 
     bank_account_id: Optional[int] = Field(default=None, foreign_key="bank_account.id")
     bank_account_number: str = ""
+    bank_sort_code: str = ""
+    bank_account_holder: str = ""
     bank_iban: str = ""
     bank_bic: str = ""
     bank_name: str = ""
 
     payment_method: str = "bank"      # bank | cash | card | other
     reverse_charge: bool = False
+    show_czk_total: bool = True       # print the "≈ X CZK at ČNB rate" note on foreign-currency PDFs
     vat_mode: str = "none"
 
     subtotal: Decimal = Field(default=Decimal(0), sa_column=Column(Money))

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import re
+import unicodedata
 from decimal import Decimal
 from pathlib import Path
 from typing import Optional
@@ -25,8 +26,19 @@ _env.filters["quantity"] = format_quantity
 _env.filters["date"] = format_date
 
 
-def safe_filename(number: str) -> str:
-    return re.sub(r"[^A-Za-z0-9._-]", "-", number or "invoice") + ".pdf"
+def _slug(text: str) -> str:
+    ascii_text = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode()
+    return re.sub(r"[^A-Za-z0-9._-]+", "-", ascii_text).strip("-")
+
+
+def safe_filename(invoice, profile=None) -> str:
+    """Download name: '<issuer name>_<issue date>_<number>.pdf', ASCII-only."""
+    parts = [
+        _slug(getattr(profile, "name", "")),
+        invoice.issue_date.isoformat() if invoice.issue_date else "",
+        _slug(invoice.number) or "invoice",
+    ]
+    return "_".join(p for p in parts if p) + ".pdf"
 
 
 def _logo_data_uri(profile) -> str:
@@ -68,7 +80,7 @@ def build_context(invoice, items, profile, language: Optional[str] = None) -> di
     }
 
     exchange_note = ""
-    if currency != "CZK" and invoice.exchange_rate and invoice.exchange_rate != 1:
+    if invoice.show_czk_total and currency != "CZK" and invoice.exchange_rate and invoice.exchange_rate != 1:
         exchange_note = strings["exchange_note"].format(
             rate=format_number(invoice.exchange_rate, language, 3),
             currency=currency,

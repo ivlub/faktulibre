@@ -6,7 +6,8 @@ import { Page } from "../App";
 import { IconPlus } from "../components/Icons";
 import { Delta, Empty, ErrorBox, Loading, Stat, StatusBadge, useAsync } from "../components/ui";
 import { Legend, VizTooltip, axisProps, moneyAxisTick, usePalette } from "../components/charts";
-import { api, InvoiceListRow } from "../lib/api";
+import { api, InsightsData, InvoiceListRow } from "../lib/api";
+import { Insights, VatThresholdCard } from "../components/insights";
 import { MONTHS_CS, formatDate, formatMoney, statusOf, toNumber } from "../lib/format";
 
 interface Overview {
@@ -29,6 +30,7 @@ export default function Dashboard() {
     () => api.get<MonthSeries[]>(`/api/reports/monthly?years=${currentYear - 1},${currentYear}`), []);
   const recent = useAsync(() => api.get<InvoiceListRow[]>("/api/invoices?limit=8"), []);
   const clients = useAsync(() => api.get<ClientRow[]>(`/api/reports/clients?year=${currentYear}&limit=5`), []);
+  const insights = useAsync(() => api.get<InsightsData>("/api/reports/insights"), []);
 
   if (overview.loading) return <Page title="Dashboard"><Loading /></Page>;
   if (overview.error) return <Page title="Dashboard"><ErrorBox message={overview.error} /></Page>;
@@ -108,6 +110,21 @@ export default function Dashboard() {
             : <span className="muted">Nothing past due</span>}
         />
       </div>
+
+      {hasAnyData && (
+        <div className="grid grid--insights mb-16">
+          <div className="card">
+            <div className="card__head">
+              <h3>Insights</h3>
+              <span className="muted" style={{ fontSize: 12.5 }}>worked out from your invoices</span>
+            </div>
+            {insights.loading ? <Loading /> : insights.error ? (
+              <div className="card__body"><ErrorBox message={insights.error} /></div>
+            ) : <Insights cards={insights.data!.cards} onOpen={(link) => navigate(link)} />}
+          </div>
+          {insights.data?.vat_threshold && <VatThresholdCard data={insights.data.vat_threshold} />}
+        </div>
+      )}
 
       <div className="card mb-16">
         <div className="card__head">
